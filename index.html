@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Inventory App</title>
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+:root {
+  --bg: #f2f2f7; --card: #ffffff; --card2: #f9f9fb;
+  --text: #1c1c1e; --sub: #6e6e73; --sep: #e5e5ea;
+  --blue: #007aff; --green: #34c759; --orange: #ff9500;
+  --red: #ff3b30;
+  --radius: 3vw; --radius-sm: 2.5vw;
+}
+
+#app {
+  min-height: 100dvh;
+  width: 100%;
+  font-size: clamp(14px, 3.5vw, 18px);
+  background: var(--bg);
+}
+
+.nav-bar {
+  padding: clamp(10px,3vw,18px);
+  display: flex; justify-content: space-between;
+}
+
+.card-group {
+  margin: 0 clamp(12px,4vw,20px);
+  border-radius: var(--radius);
+}
+
+.card-row {
+  padding: clamp(10px,3vw,18px);
+  display: flex; gap: clamp(8px,3vw,14px);
+}
+
+.row-icon {
+  width: clamp(30px,9vw,44px);
+  height: clamp(30px,9vw,44px);
+  display:flex; align-items:center; justify-content:center;
+}
+
+.tabs {
+  display:flex;
+  position:fixed; bottom:0; width:100%;
+}
+.tabs button { flex:1; padding:clamp(10px,4vw,18px); }
+</style>
+</head>
+
+<body>
+<div id="app"></div>
+
+<script>
+const STORAGE_KEY = "inventory_app_v2";
+
+let items = [
+  { id: 1, name: 'Blue Pen', qty: 10, price: 1.5 }
+];
+let invoiceCart = {};
+let invoiceLog = [];
+let nextId = 2;
+
+function saveData(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({items,invoiceCart,invoiceLog,nextId}));
+}
+
+function loadData(){
+  const data = localStorage.getItem(STORAGE_KEY);
+  if(!data) return;
+  const parsed = JSON.parse(data);
+  items = parsed.items || items;
+  invoiceCart = parsed.invoiceCart || {};
+  invoiceLog = parsed.invoiceLog || [];
+  nextId = parsed.nextId || nextId;
+}
+
+loadData();
+
+function render(){
+  document.getElementById("app").innerHTML = `
+    <div class="nav-bar">
+      <b>Inventory</b>
+      <button onclick="addItem()">+ Add</button>
+    </div>
+    <div>
+      ${items.map(i=>`
+        <div class="card-row">
+          <div>${i.name} (${i.qty})</div>
+          <button onclick="changeQty(${i.id},-1)">-</button>
+          <button onclick="changeQty(${i.id},1)">+</button>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+function changeQty(id,delta){
+  const item = items.find(i=>i.id===id);
+  item.qty = Math.max(0,item.qty+delta);
+  saveData();
+  render();
+}
+
+function addItem(){
+  const name = prompt("Item name?");
+  if(!name) return;
+  items.push({id:nextId++,name,qty:1,price:1});
+  saveData();
+  render();
+}
+
+render();
+
+// OFFLINE SUPPORT
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+</body>
+</html>
+
+<!-- SERVICE WORKER FILE (sw.js) -->
+<script type="text/plain" id="sw">
+const CACHE = 'inventory-cache-v1';
+const ASSETS = ['/', '/index.html'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));
+});
+
+self.addEventListener('fetch', e => {
+  e.respondWith(
+    caches.match(e.request).then(res => res || fetch(e.request))
+  );
+});
+</script>
